@@ -45,6 +45,6 @@ Web pages such as `/a/transactions` and `/transaction/details` return HTML fragm
 
 ## Options for the MCP server without storing a password
 
-1. **Browser-side reads (works today, no secrets).** A skill step runs the GET calls above inside the Claude app's built-in browser, where the owner is already signed in, and saves the results (for example a rules export). The MCP server stays on the public API.
-2. **Session cookie in the macOS Keychain.** The owner signs in normally, copies the session cookie once into a Keychain item, and the server reads it with `security find-generic-password`. Nothing in the Claude config file. It stops working when the session expires (lifetime unknown); `GET /apix/session` tells the server when to ask for a fresh one.
-3. **Password in a keychain or config:** rejected; the server never handles the password.
+1. **Browser-side reads (no secrets).** A skill runs the GET calls above inside a browser where the owner is already signed in, and saves the results (for example a rules export). The MCP server stays on the public API.
+2. **Session cookie in the OS keyring (chosen).** The owner signs in on Buxfer's own page, and only the resulting session cookie is saved to the OS keyring, where the server reads it. Nothing goes in the Claude config file. It stops working when the session expires (lifetime unknown); `GET /apix/session` tells the server when to ask for a fresh one. See [design-signin.md](design-signin.md).
+3. **Password in a keyring or config:** rejected; the server never handles the password.

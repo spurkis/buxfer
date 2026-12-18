@@ -1,4 +1,4 @@
-# Design: website sign-in, keychain credentials, rules and memos
+# Design: website sign-in, keyring credentials, rules and memos
 
 Status: proposed, 2026-12-17.
 

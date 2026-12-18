@@ -8,7 +8,7 @@ import httpx
 import credentials
 
 APIX_BASE = "https://www.buxfer.com/apix"
-USER_AGENT = "buxfer-mcp (+https://github.com/spurkis/buxfer)"
+USER_AGENT = "buxfer-mcp (+https://github.com/spurkis/buxfer-mcp)"
 
 SIGN_IN_MESSAGE = (
     "Not signed in to Buxfer's website (needed for rules and transaction details). "

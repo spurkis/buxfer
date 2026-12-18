@@ -117,9 +117,9 @@ All tools return formatted strings with:
 {
   "mcpServers": {
     "buxfer": {
-      "command": "/absolute/path/to/buxfer-mcp-server/.venv/bin/python",
+      "command": "/absolute/path/to/buxfer-mcp/.venv/bin/python",
       "args": [
-        "/absolute/path/to/buxfer-mcp-server/buxfer_server.py"
+        "/absolute/path/to/buxfer-mcp/buxfer_server.py"
       ]
     }
   }
@@ -349,7 +349,7 @@ return format_new_data(result)
 ### Update Procedure
 ```bash
 # Pull latest code
-cd buxfer-mcp-server
+cd buxfer-mcp
 
 # Update dependencies if needed
 source .venv/bin/activate

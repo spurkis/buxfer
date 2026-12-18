@@ -27,8 +27,8 @@ A Model Context Protocol (MCP) server for managing [Buxfer](https://www.buxfer.c
 ### 1. Install the server
 
 ```bash
-git clone https://github.com/spurkis/buxfer.git
-cd buxfer
+git clone https://github.com/spurkis/buxfer-mcp.git
+cd buxfer-mcp
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/playwright install chromium
@@ -47,8 +47,8 @@ Add the server to your Claude Desktop config file, using the absolute paths to t
 {
   "mcpServers": {
     "buxfer": {
-      "command": "/absolute/path/to/buxfer/.venv/bin/python",
-      "args": ["/absolute/path/to/buxfer/buxfer_server.py"]
+      "command": "/absolute/path/to/buxfer-mcp/.venv/bin/python",
+      "args": ["/absolute/path/to/buxfer-mcp/buxfer_server.py"]
     }
   }
 }

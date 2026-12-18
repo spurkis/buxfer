@@ -13,6 +13,7 @@ from mcp.server.fastmcp import FastMCP
 
 import buxfer_apix
 import credentials
+from version import USER_AGENT, __version__
 
 # Configure logging to stderr
 logging.basicConfig(
@@ -160,7 +161,7 @@ async def make_buxfer_request(method, endpoint, params=None, data=None):
     # httpx error messages include the request URL (which carries the token),
     # so never let them propagate verbatim.
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=30.0, headers={"user-agent": USER_AGENT}) as client:
             if method.upper() == "GET":
                 response = await client.get(url, params=params)
             elif method.upper() == "POST":
@@ -661,7 +662,7 @@ async def token_status():
 
 # === SERVER STARTUP ===
 if __name__ == "__main__":
-    logger.info("Starting Buxfer MCP server...")
+    logger.info(f"Starting Buxfer MCP server {__version__}...")
     
     credentials.migrate_token_from_env()
     if not credentials.get_token():

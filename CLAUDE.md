@@ -372,7 +372,7 @@ pip install -r requirements.txt
 
 ---
 
-**Version**: 1.0.0  
+**Version**: 1.1.0 (see `version.py`)  
 **Last Updated**: 2024  
 **Compatibility**: Claude Desktop with MCP support  
 **Python Version**: 3.11+  

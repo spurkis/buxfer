@@ -11,6 +11,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("BUXFER_TOKEN", "test-token")
 
+import buxfer_apix
 import buxfer_server
 import credentials
 
@@ -246,3 +247,9 @@ def test_set_transaction_rejects_bad_transfer_accounts():
         ):
             assert "❌" in run(buxfer_server.tx_set_transaction(**base, **extra))
     req.assert_not_called()
+
+
+def test_user_agent_has_version():
+    import version
+    assert version.USER_AGENT.startswith(f"buxfer-mcp/{version.__version__} ")
+    assert buxfer_apix.USER_AGENT == version.USER_AGENT

@@ -41,7 +41,7 @@ Web pages such as `/a/transactions` and `/transaction/details` return HTML fragm
 - **Currency:** `currency` on each transaction (null means the account's default) and on each account.
 - **Splits** (checked on one bill split across two tags): each piece is its own transaction with its own id, amount and tag, and `canEdit`/`canSplit` false. The public API already returns the pieces, but not the parent. The parent (the bank line, which holds the memo) returned an error from `/apix/transaction?id=`; the web app reads it from the old HTML fragment `/transaction/details?id=<id>&__mode=async`. How pieces link to their parent is not yet known.
 - **Rules:** fully readable, as above.
-- **Writes:** adding a transaction is captured (below). Edit, delete and split are not yet.
+- **Writes:** adding, editing, deleting and splitting transactions, and adding tags, are captured below.
 
 ## Adding a transaction (website)
 
@@ -58,6 +58,28 @@ Measured limits (Buxfer doesn't publish them):
 - `date`: nothing before 1980 ("Sorry, you can not enter a date prior to 1980."); year 10000 is refused; dates more than 30 days ahead save but drop out of default lists.
 - `amount`: negative is refused ("Please enter a positive non-zero amount"), but 0 is accepted; 999,999,999,999,999 saved.
 - Transfers: with both accounts, one transaction shows in both. With only a source or only a destination, Buxfer saves a one-sided transfer (`toAccountId` reads back as `0`). With neither: "Accounts entered for the transfer are identical".
+
+## Editing, deleting and splitting a transaction (website)
+
+- **Edit** has no route of its own. `GET /transaction/edit?id=<id>&__mode=async` returns the add form filled in, plus `parentTid=<id>`; posting it to `/w/transaction/add?__mode=async` changes that transaction in place (same id). `/w/transaction/edit` is a 404. Every field above can be changed, including `memo`, `url`, `status` (all three values), the account, and the type (changing expense to income moves the account from `fromAccountId` to `toAccountId`).
+- **Delete:** `GET /transaction/delete?id=<id>&__mode=async` is a confirm dialog ("Deleted transactions can be restored within 45 days"); its form posts `id`, `tid` and `__authToken` to `/w/transaction/delete?__mode=async`. Afterwards the edit form answers "This transaction can not be edited because it has been deleted."
+- **Split:** `GET /transaction/split?tid=<id>&__mode=async` (note `tid`; `id` gives the generic error) returns a form for `/w/transaction/split` with `tid` and rows of `transaction-N-amount`, `desc-N`, `tags-N`, `date-N`, `transaction-N-type`. Each piece becomes a new transaction with `canEdit=false`, and the parent drops out of `/apix/transactions`. A piece can't be deleted on its own ("This transaction is part of a split. To continue, you need to edit the split transaction."). The split dialog offers **Remove Splits** (`/split/remove?tid=<id>`, confirm, then `POST /w/split/remove` with `tid`) and **Delete Transaction** (`/split/delete?tid=<id>`, not yet tried).
+- **Memo and URL on a split transaction:** while split, the edit form shows only the split, so `memo` and `url` can't be changed. Remove Splits deletes the pieces and brings the original back (same id, editable); after editing `memo`/`url` and splitting again, both survive, and `/transaction/details?id=<id>&__mode=async` shows them on the split original. So a write tool can change them with remove, edit, re-split, but it must re-create the pieces (new ids) exactly.
+
+## Bulk edit and delete (website)
+
+Both are the transaction list's check boxes and action buttons, and both post to `/w/transaction/bulk/action?__mode=async` with `bulkSelectedTids` (comma-separated ids), `actionName`, `filterParams` (the list's filter as JSON), `numTotalTransactions`, `hasSelectedAllInView=false`, `isReconcileMode=false`, `target` and `__authToken`.
+
+- **Edit** (`actionName=edit`, `hasProvidedEditInputs=true`): the same fields as the add form, blank meaning "no change", plus `tagsToAdd` and `tagsToRemove` instead of `tagNames`. Only the fields given change; for example a `memo` and `tagsToAdd` left each transaction's description, amount, date and other tags alone.
+- **Delete** (`actionName=delete`): **no confirmation step**; the selected transactions are deleted at once (restorable like single deletes).
+
+## Tags (website)
+
+- `/apix/tags` returns every tag in one page (`navStart` is ignored). Each has `id`, `name` (full path), `relativeName` and `parentId`.
+- Add: `GET /tag/add?__mode=async`, then `POST /w/tag/add?__mode=async` with `name`, `parentTagName` and `__authToken`.
+- Names: at most 100 characters (the part under the parent; "Tag name can not be longer than 100 characters"). A comma or a double quote is refused with a clear message. ASCII punctuation is accepted.
+- **A slash is accepted inside a name**: `A/B` or even `A / B` becomes one tag, not a nested pair, although `tagNames` on a transaction reads ` / ` as nesting. A write tool should refuse `/` in a name.
+- **Emoji cut the name**: the name is stored only up to the first 4-byte character (emoji), so everything after it is lost; accented and CJK characters are kept. A write tool should refuse such characters rather than let the name be cut.
 
 ## Gotcha: Buxfer does not match transfers
 

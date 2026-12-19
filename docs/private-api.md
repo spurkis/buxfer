@@ -66,6 +66,13 @@ Measured limits (Buxfer doesn't publish them):
 - **Split:** `GET /transaction/split?tid=<id>&__mode=async` (note `tid`; `id` gives the generic error) returns a form for `/w/transaction/split` with `tid` and rows of `transaction-N-amount`, `desc-N`, `tags-N`, `date-N`, `transaction-N-type`. Each piece becomes a new transaction with `canEdit=false`, and the parent drops out of `/apix/transactions`. A piece can't be deleted on its own ("This transaction is part of a split. To continue, you need to edit the split transaction."). The split dialog offers **Remove Splits** (`/split/remove?tid=<id>`, confirm, then `POST /w/split/remove` with `tid`) and **Delete Transaction** (`/split/delete?tid=<id>`, not yet tried).
 - **Memo and URL on a split transaction:** while split, the edit form shows only the split, so `memo` and `url` can't be changed. Remove Splits deletes the pieces and brings the original back (same id, editable); after editing `memo`/`url` and splitting again, both survive, and `/transaction/details?id=<id>&__mode=async` shows them on the split original. So a write tool can change them with remove, edit, re-split, but it must re-create the pieces (new ids) exactly.
 
+## Bulk edit and delete (website)
+
+Both are the transaction list's check boxes and action buttons, and both post to `/w/transaction/bulk/action?__mode=async` with `bulkSelectedTids` (comma-separated ids), `actionName`, `filterParams` (the list's filter as JSON), `numTotalTransactions`, `hasSelectedAllInView=false`, `isReconcileMode=false`, `target` and `__authToken`.
+
+- **Edit** (`actionName=edit`, `hasProvidedEditInputs=true`): the same fields as the add form, blank meaning "no change", plus `tagsToAdd` and `tagsToRemove` instead of `tagNames`. Only the fields given change; for example a `memo` and `tagsToAdd` left each transaction's description, amount, date and other tags alone.
+- **Delete** (`actionName=delete`): **no confirmation step**; the selected transactions are deleted at once (restorable like single deletes).
+
 ## Tags (website)
 
 - `/apix/tags` returns every tag in one page (`navStart` is ignored). Each has `id`, `name` (full path), `relativeName` and `parentId`.

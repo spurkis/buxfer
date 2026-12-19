@@ -81,6 +81,24 @@ Both are the transaction list's check boxes and action buttons, and both post to
 - **A slash is accepted inside a name**: `A/B` or even `A / B` becomes one tag, not a nested pair, although `tagNames` on a transaction reads ` / ` as nesting. A write tool should refuse `/` in a name.
 - **Emoji cut the name**: the name is stored only up to the first 4-byte character (emoji), so everything after it is lost; accented and CJK characters are kept. A write tool should refuse such characters rather than let the name be cut.
 
+## Searching transactions (website)
+
+The search box and the advanced search both load the transaction list, and `/apix/transactions` takes the same parameters:
+
+- `keywords` searches `description` and `memo`, ignoring case. `keywords-matchType` is `contains_text` (any word matches, the default), `phrase`, `exact_match` (the whole field), `starts_with` (behaves like a word prefix) or `regexp` (a `*` wildcard per word).
+- Filters: `accountId`, `tagId` (or `tags`), `transactionType` (3 expense, 4 income, ...), `status` (0 cleared, 1 pending), `startDate` and `endDate` (`YYYY-MM-DD`), and `amount` with `amount-matchType` (`equal`, `gt`, `gte`, `lt`, `lte`, on the absolute amount).
+- A keyword search also returns transactions beyond the 30-day forecast window.
+- **Unknown parameters are ignored, not refused** (for example `tagName`): the request returns the unfiltered list. A tool must check its own parameter names.
+
+## Uploading a statement (website)
+
+- Step 1: `POST /w/upload/file` (multipart: `idPrefix`, `inputName=uploadId`, `shouldAutoSubmit=false`, `allowMultiple=false`, `fileName[]`, `__authToken` from `GET /upload/file`). The reply is a script that calls `FileUploader.finishUpload` with an `uploadId`.
+- Step 2: `POST /w/upload?__mode=async` with `accountId`, `uploadType` (`auto`, `csv`, `qif`, `iif`, `ofx`, `json`), `uploadId`, `taskId`, `shouldUsePreviousFieldMap`, `autodetectEncoding`, `shouldImportTags`, `shouldCreateReminder` and `__authToken`. The reply's status line says how many new transactions were downloaded.
+- **The Upload dialog defaults to a live account**, so a tool must always send `accountId`.
+- OFX imports in one step, keeping `MEMO`. Rows already in the account were matched rather than duplicated (even when the reply counted them as new), and a repeated `FITID` is skipped.
+- CSV first returns a column map: `dateFormat` (for example `YYYY/MM/DD`), `delimiter`, and `field-N` per column (1 date, 2 description, 3 amount, 5 debit, 6 credit, 4 tags, 7 balance, 8 type, 9 memo, -1 ignore). Posting the map with the same `uploadId` imports it. There is no column for status or account. Tags are imported when `shouldImportTags` is on.
+- Buxfer's own rules may run on imported rows, so they can tag them.
+
 ## Gotcha: Buxfer does not match transfers
 
 Buxfer never pairs a transfer with an existing transaction. If one account holds a one-sided transfer and the other side is then added (by hand or by a bank sync) as a full transfer, the first account shows a duplicate. Editing the one-sided transfer to add its missing account then leaves duplicates in **both** accounts. Balances are wrong until a person removes them.

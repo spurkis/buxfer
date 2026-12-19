@@ -27,7 +27,7 @@ All return JSON. Lists return `{items, numTotalItems, navStart, listSize, ...}`.
 | Path | Returns | Notes |
 |---|---|---|
 | `GET /apix/session` | current user | see above |
-| `GET /apix/transactions?navStart=1` | transaction list | each item adds `memo`, `currency`, `isSplit`, `canSplit`, `amounts {total, spent}`, `amountType`, `hasAttachment`, `fromAccount` (full account object) to the public fields. Pages hold 10 items: `navStart` is 1, 11, 21 and so on, `listSize` is ignored, and `numTotalItems` is the count on that page, not the total. `accountId` filters. **Future-dated transactions are left out** unless the query gives a date range that reaches them (a default filter, as in the web app's own lists). The list has no `url`; the edit form (below) does. |
+| `GET /apix/transactions?navStart=1` | transaction list | each item adds `memo`, `currency`, `isSplit`, `canSplit`, `amounts {total, spent}`, `amountType`, `hasAttachment`, `fromAccount` (full account object) to the public fields. Pages hold 10 items: `navStart` is 1, 11, 21 and so on, `listSize` is ignored, and `numTotalItems` is the count on that page, not the total. `accountId` filters. **Transactions more than 30 days ahead are left out**: like the web app's lists, the default view includes a 30-day forecast and nothing later, unless the query gives a date range that reaches them. The list has no `url`; the edit form (below) does. |
 | `GET /apix/transaction?id=<id>` | one transaction | same fields as a list item, plus `account` and `sharers`. `/apix/transaction/<id>` returns HTTP 400. |
 | `GET /apix/rules?navStart=1` | all rules (several hundred came back in one page) | each `{id, data: {filters[], actions[]}}`. Filter: `{filter, matchType, value, valueForDisplay}`, e.g. `description`/`phrase`, `account`/`equal` (value is the account id). Action: `{action, value, valueForDisplay}`, e.g. `tag_add` with a list of `{id, name, relativeName, parentId}` tags. |
 | `GET /apix/accounts?navStart=1` | accounts | adds `type`, `typeName`, `sectionName`, `bank`, `currency` (via ts-client), `balanceInDefaultCurrency`. |
@@ -55,13 +55,21 @@ Measured limits (Buxfer doesn't publish them):
 
 - `memo`: at most 1,000 characters ("Memo can't be longer than 1000 characters.").
 - `description`: 5,000 characters saved whole; blank is accepted.
-- `date`: nothing before 1980 ("Sorry, you can not enter a date prior to 1980."); year 10000 is refused; far-future years save but drop out of default lists.
+- `date`: nothing before 1980 ("Sorry, you can not enter a date prior to 1980."); year 10000 is refused; dates more than 30 days ahead save but drop out of default lists.
 - `amount`: negative is refused ("Please enter a positive non-zero amount"), but 0 is accepted; 999,999,999,999,999 saved.
 - Transfers: with both accounts, one transaction shows in both. With only a source or only a destination, Buxfer saves a one-sided transfer (`toAccountId` reads back as `0`). With neither: "Accounts entered for the transfer are identical".
 
 ## Gotcha: Buxfer does not match transfers
 
-Buxfer never pairs a transfer with an existing transaction. If one account holds a one-sided transfer and the other side is then added (by hand or by a bank sync) as a full transfer with the same date, description and amount, the first account shows a duplicate. Editing the one-sided transfer to add its missing account then leaves duplicates in **both** accounts. Balances are wrong until a person removes them. A write tool should look for a likely match before it creates a transfer, and say so rather than add a second one.
+Buxfer never pairs a transfer with an existing transaction. If one account holds a one-sided transfer and the other side is then added (by hand or by a bank sync) as a full transfer, the first account shows a duplicate. Editing the one-sided transfer to add its missing account then leaves duplicates in **both** accounts. Balances are wrong until a person removes them.
+
+The two sides of a real transfer rarely look identical:
+
+- Descriptions differ but usually share a unique code, e.g. `Transfer From Account 123 <code>` and `Transfer To Account 321 <code>`.
+- Dates can differ by a few days of transit; the source side is usually earlier.
+- Amounts can differ when the sender deducts a fee, or for a currency exchange. Treat those as unmatched.
+
+Most duplicates arrive from synced bank imports. The risky write is setting both accounts on an existing one-sided transfer, so a write tool should check the other account for a likely match first and warn, without changing what Buxfer itself does.
 
 ## Options for the MCP server without storing a password
 

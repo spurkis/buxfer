@@ -27,7 +27,7 @@ All return JSON. Lists return `{items, numTotalItems, navStart, listSize, ...}`.
 | Path | Returns | Notes |
 |---|---|---|
 | `GET /apix/session` | current user | see above |
-| `GET /apix/transactions?navStart=1` | transaction list | each item adds `memo`, `currency`, `isSplit`, `canSplit`, `amounts {total, spent}`, `amountType`, `hasAttachment`, `fromAccount` (full account object) to the public fields. Paging and filter parameters (`navStart`, `listSize`, `accountId`) didn't behave as in the public API in a quick test; the web app's own list query still needs capturing. |
+| `GET /apix/transactions?navStart=1` | transaction list | each item adds `memo`, `currency`, `isSplit`, `canSplit`, `amounts {total, spent}`, `amountType`, `hasAttachment`, `fromAccount` (full account object) to the public fields. Pages hold 10 items: `navStart` is 1, 11, 21 and so on, `listSize` is ignored, and `numTotalItems` is the count on that page, not the total. `accountId` filters. **Future-dated transactions are left out** unless the query gives a date range that reaches them (a default filter, as in the web app's own lists). The list has no `url`; the edit form (below) does. |
 | `GET /apix/transaction?id=<id>` | one transaction | same fields as a list item, plus `account` and `sharers`. `/apix/transaction/<id>` returns HTTP 400. |
 | `GET /apix/rules?navStart=1` | all rules (several hundred came back in one page) | each `{id, data: {filters[], actions[]}}`. Filter: `{filter, matchType, value, valueForDisplay}`, e.g. `description`/`phrase`, `account`/`equal` (value is the account id). Action: `{action, value, valueForDisplay}`, e.g. `tag_add` with a list of `{id, name, relativeName, parentId}` tags. |
 | `GET /apix/accounts?navStart=1` | accounts | adds `type`, `typeName`, `sectionName`, `bank`, `currency` (via ts-client), `balanceInDefaultCurrency`. |
@@ -36,12 +36,32 @@ Web pages such as `/a/transactions` and `/transaction/details` return HTML fragm
 
 ## What this means for the fields we want
 
-- **Memo:** `memo` on each transaction (free text). Useful for links to receipts. The web app shows a URL line under the memo, but in the example seen it was the same link, so it looks like the memo's link displayed as a link rather than a separate field (not confirmed).
+- **Memo:** `memo` on each transaction (free text). Useful for links to receipts. `url` is a separate field: the add and edit forms take it, but `/apix/transactions` doesn't return it, so it is read from the edit form (`GET /transaction/edit?id=<id>&__mode=async`).
 - **URL / attachment:** `hasAttachment` is a boolean only. Attachment endpoints aren't captured yet.
 - **Currency:** `currency` on each transaction (null means the account's default) and on each account.
 - **Splits** (checked on one bill split across two tags): each piece is its own transaction with its own id, amount and tag, and `canEdit`/`canSplit` false. The public API already returns the pieces, but not the parent. The parent (the bank line, which holds the memo) returned an error from `/apix/transaction?id=`; the web app reads it from the old HTML fragment `/transaction/details?id=<id>&__mode=async`. How pieces link to their parent is not yet known.
 - **Rules:** fully readable, as above.
-- **Writes** (edit memo, split): not explored. They need capturing from the web app's edit form, before any write tool is designed.
+- **Writes:** adding a transaction is captured (below). Edit, delete and split are not yet.
+
+## Adding a transaction (website)
+
+1. `GET /transaction/add?amountType=paid&accountId=<id>&__mode=async` returns JSON `{html, script, status, mesg, sysError, authToken}`; `html` holds a form that posts to `/w/transaction/add`.
+2. `POST /w/transaction/add?__mode=async`, form-encoded, with the session cookie, `x-requested-with: XMLHttpRequest` and `__authToken` set to that `authToken`. Without `__mode=async` and that header, Buxfer answers with a generic "Sorry, an error was encountered" HTML page.
+3. The answer is always HTTP 200 JSON: `status=OK` on success (its `html` is the dashboard, and the new id is not returned, so read it back), or `status=ERROR` with a readable `mesg`.
+
+Fields: `transType` (`3` expense, `4` income, `6` transfer, which is the form's default, `9` refund), `description`, `amount`, `date` (display format such as `15 Jun 2025`), `tagNames` (comma-separated full names such as `Parent / Child`), `memo`, `url`, `status` (`0` Cleared, `1` Pending, `2` Reconciled), `accountId`, `fromAccountId`, `toAccountId`. The form also carries investment and IOU fields, and a repeat setting (`periodUnit`, `periodSize`, `customPeriodUnit`, `stopDate`, `copyTransaction`): **any `periodUnit` other than `never` creates a repeating transaction**, so a write tool must pin it.
+
+Measured limits (Buxfer doesn't publish them):
+
+- `memo`: at most 1,000 characters ("Memo can't be longer than 1000 characters.").
+- `description`: 5,000 characters saved whole; blank is accepted.
+- `date`: nothing before 1980 ("Sorry, you can not enter a date prior to 1980."); year 10000 is refused; far-future years save but drop out of default lists.
+- `amount`: negative is refused ("Please enter a positive non-zero amount"), but 0 is accepted; 999,999,999,999,999 saved.
+- Transfers: with both accounts, one transaction shows in both. With only a source or only a destination, Buxfer saves a one-sided transfer (`toAccountId` reads back as `0`). With neither: "Accounts entered for the transfer are identical".
+
+## Gotcha: Buxfer does not match transfers
+
+Buxfer never pairs a transfer with an existing transaction. If one account holds a one-sided transfer and the other side is then added (by hand or by a bank sync) as a full transfer with the same date, description and amount, the first account shows a duplicate. Editing the one-sided transfer to add its missing account then leaves duplicates in **both** accounts. Balances are wrong until a person removes them. A write tool should look for a likely match before it creates a transfer, and say so rather than add a second one.
 
 ## Options for the MCP server without storing a password
 

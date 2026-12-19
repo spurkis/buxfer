@@ -99,6 +99,18 @@ The search box and the advanced search both load the transaction list, and `/api
 - CSV first returns a column map: `dateFormat` (for example `YYYY/MM/DD`), `delimiter`, and `field-N` per column (1 date, 2 description, 3 amount, 5 debit, 6 credit, 4 tags, 7 balance, 8 type, 9 memo, -1 ignore). Posting the map with the same `uploadId` imports it. There is no column for status or account. Tags are imported when `shouldImportTags` is on.
 - Buxfer's own rules may run on imported rows, so they can tag them.
 
+## Rules (website)
+
+- Read: `/apix/rules` returns every rule in one page. Each has `id` and `data` with `filters` (`filter`, `matchType`, `value`, `valueForDisplay`) and `actions` (`action`, `value`, `valueForDisplay`).
+- Create: `GET /rule/add?__mode=async` (for `authToken`), then `POST /w/rule/add?__mode=async` with, for N = 0 to 4:
+  - filters: `filter-N` (`description`, `amount`, `date`, `account`, `transaction_type`), `matchType-<filter>-filter-N` and `value-<filter>-filter-N`. Description match types are as in search; amount and date take `equal`, `gt`, `gte`, `lt`, `lte`; account and type take `equal` or `not_equal`. An account filter's value is the account id.
+  - actions: `action-N` (`tag_add`, `description_edit`, `description_remove`, `type_edit`, `status_edit`, `transfer_set_source`, `transfer_set_destination`) and `value-<action>-action-N`. `tag_add` takes full tag names.
+  - `applyRule=on` also applies the rule to past transactions.
+  - The new rule's id is not returned: compare `/apix/rules` before and after.
+- Edit: `GET /rule/edit?id=` returns the same form with `id`; posting it to `/w/rule/add` replaces the rule as a whole.
+- Delete: `GET /rule/delete?id=` (confirm), then `POST /w/rule/delete?__mode=async` with `id`. It can't be undone, and tags the rule already added stay.
+- The Rules page also has a Delete All button. A tool must never call it.
+
 ## Gotcha: Buxfer does not match transfers
 
 Buxfer never pairs a transfer with an existing transaction. If one account holds a one-sided transfer and the other side is then added (by hand or by a bank sync) as a full transfer, the first account shows a duplicate. Editing the one-sided transfer to add its missing account then leaves duplicates in **both** accounts. Balances are wrong until a person removes them.
